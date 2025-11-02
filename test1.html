@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔐 Portable Secret</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+        h1 { color: #333; margin-bottom: 10px; font-size: 2em; }
+        .subtitle { color: #666; margin-bottom: 30px; font-size: 0.95em; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: #333; font-weight: 500; }
+        input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        input:focus { outline: none; border-color: #667eea; }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 30px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+        }
+        button:hover { transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+        .hint { font-size: 0.85em; color: #666; margin-top: 5px; font-style: italic; }
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            display: none;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            display: none;
+            word-wrap: break-word;
+        }
+        #result.show { display: block; }
+        #resultText {
+            white-space: pre-wrap;
+            font-family: monospace;
+            color: #333;
+        }
+        .download-btn {
+            margin-top: 15px;
+            background: #28a745;
+        }
+        .download-btn:hover { background: #218838; }
+        img { max-width: 100%; height: auto; border-radius: 6px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Portable Secret</h1>
+        <p class="subtitle">This file contains an encrypted secret. Enter the password to decrypt it.</p>
+        
+        <div class="form-group">
+            <label for="password">Password:</label>
+            <input type="password" id="password" placeholder="Enter the password">
+            <p class="hint">Hint: erkenntniss im dschungel , zsame undklein</p>
+        </div>
+        
+        <button onclick="decrypt()">Decrypt Secret</button>
+        
+        <div id="status" class="status"></div>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const ENCRYPTED_DATA = {"salt":[145,253,214,192,23,238,225,63,209,171,29,70,217,24,158,6],"iv":[22,149,167,134,220,223,155,144,27,24,50,100],"data":[134,8,178,239,97,201,146,113,124,147,61,106,88,190,194,175,164,4,222,85,82,144,17,238,165,38,31,229,175,151,16,230,43,49,227,222,10,206,79,0,13,140,23,243,147,214,30,221,195,71,166,197,178,1,61,155,128,178,158,160,199,66,126,146,68,124,71,203,212,2,243,215,86,40,200,158,210,208,56,235,142,223,27,105,124,124,227,37,163,90,232,153,147,189,140,69,34,164,143,83,48,27,0,137,127,220,239,237,114,101,119,189,246,240,66,252,5,162,153,216,148,137,240,36,3,164,108,243,154,46,51,91,230,202,146,10,73,248,138,71,58,164,236,162,99,58,226,209,215,65,247,45,216,66,6,210,246,236,185,83,225,9,230,97,240,203,13,12,185,219,148,40,206,0,219,177,26,75,13,0,79,23,147,14,171,144,228,7,218,197,85,245,207,173,245,69,107,228,125]};
+        const SECRET_TYPE = "text";
+
+        document.getElementById("password").addEventListener("keypress", function(e) {
+            if (e.key === "Enter") decrypt();
+        });
+
+        async function decrypt() {
+            const password = document.getElementById("password").value;
+            if (!password) {
+                showStatus("Please enter a password");
+                return;
+            }
+
+            try {
+                const decryptedData = await decryptData(ENCRYPTED_DATA, password);
+                displayResult(decryptedData);
+            } catch (error) {
+                showStatus("Decryption failed. Wrong password?");
+            }
+        }
+
+        async function decryptData(encryptedData, password) {
+            const salt = new Uint8Array(encryptedData.salt);
+            const iv = new Uint8Array(encryptedData.iv);
+            const data = new Uint8Array(encryptedData.data);
+
+            const passwordKey = await crypto.subtle.importKey(
+                "raw",
+                new TextEncoder().encode(password),
+                "PBKDF2",
+                false,
+                ["deriveBits", "deriveKey"]
+            );
+
+            const aesKey = await crypto.subtle.deriveKey(
+                {
+                    name: "PBKDF2",
+                    salt: salt,
+                    iterations: 100000,
+                    hash: "SHA-256"
+                },
+                passwordKey,
+                { name: "AES-GCM", length: 256 },
+                false,
+                ["decrypt"]
+            );
+
+            const decryptedContent = await crypto.subtle.decrypt(
+                { name: "AES-GCM", iv: iv },
+                aesKey,
+                data
+            );
+
+            return decryptedContent;
+        }
+
+        function displayResult(decryptedData) {
+            const resultDiv = document.getElementById("result");
+            document.getElementById("status").style.display = "none";
+            
+            if (SECRET_TYPE === "text") {
+                const text = new TextDecoder().decode(decryptedData);
+                resultDiv.innerHTML = "<h3>Decrypted Message:</h3><pre id=\"resultText\">" + escapeHtml(text) + "</pre>";
+            } else {
+                const blob = new Blob([decryptedData]);
+                const url = URL.createObjectURL(blob);
+                
+                const arr = new Uint8Array(decryptedData).subarray(0, 4);
+                const header = Array.from(arr).map(function(b) { return b.toString(16).padStart(2, "0"); }).join("").toUpperCase();
+                
+                let content = "";
+                if (header.startsWith("89504E47")) {
+                    content = "<img src=\"" + url + "\" alt=\"Decrypted image\">";
+                } else if (header.startsWith("FFD8FF")) {
+                    content = "<img src=\"" + url + "\" alt=\"Decrypted image\">";
+                } else if (header.startsWith("47494638")) {
+                    content = "<img src=\"" + url + "\" alt=\"Decrypted image\">";
+                } else if (header.startsWith("25504446")) {
+                    content = "<p>PDF file decrypted successfully!</p>";
+                } else {
+                    content = "<p>File decrypted successfully!</p>";
+                }
+                
+                resultDiv.innerHTML = "<h3>Decrypted File:</h3>" + content + 
+                    "<button class=\"download-btn\" onclick=\"downloadDecrypted()\">Download File</button>";
+                
+                window.decryptedBlob = blob;
+            }
+            
+            resultDiv.classList.add("show");
+        }
+
+        function downloadDecrypted() {
+            const url = URL.createObjectURL(window.decryptedBlob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "decrypted_file";
+            a.click();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showStatus(message) {
+            const statusDiv = document.getElementById("status");
+            statusDiv.textContent = message;
+            statusDiv.className = "status error";
+        }
+    </script>
+</body>
+</html>
